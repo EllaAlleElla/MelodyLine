@@ -98,8 +98,19 @@ export const TONIC_NAMES = ['C', '♯C/♭D', 'D', '♭E', 'E', 'F', '♯F/♭G'
 export const TONIC_SHORT = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
 const SHARP_NAMES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
 
-export function noteName(midi: number): string {
-  return `${SHARP_NAMES[((midi % 12) + 12) % 12]}${Math.floor(midi / 12) - 1}`;
+const FLAT_NAMES = ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'G♭', 'G', 'A♭', 'A', 'B♭', 'B'];
+
+export function noteName(midi: number, flat = false): string {
+  return `${(flat ? FLAT_NAMES : SHARP_NAMES)[((midi % 12) + 12) % 12]}${Math.floor(midi / 12) - 1}`;
+}
+
+/** Letter name that agrees with the numbered spelling: ♭7 in C is B♭, not A♯. */
+export function spellPitch(pitch: number, tonic: number, scaleId: string): string {
+  const { accidental } = toJianpu(pitch, tonic, scaleId);
+  const { steps } = getScale(scaleId);
+  const relativeMajor = (tonic + (steps.includes(3) && !steps.includes(4) ? 3 : 0)) % 12;
+  const flatKey = [1, 3, 5, 8, 10].includes(relativeMajor);
+  return noteName(pitch, accidental < 0 || (accidental === 0 && flatKey));
 }
 
 /** MIDI number of the middle-register "1" (do) for a tonic. Keeps do between F#3 and F4. */
@@ -153,9 +164,9 @@ export function jianpuLabel(pitch: number, tonic: number, scaleId: string): stri
   return `${accidentalSign(j.accidental)}${j.digit}${dots}`;
 }
 
-export function solfege(pitch: number, tonic: number, scaleId: string): string {
+export function solfege(pitch: number, tonic: number, scaleId: string, signed = true): string {
   const j = toJianpu(pitch, tonic, scaleId);
-  return accidentalSign(j.accidental) + SOLFEGE[j.digit - 1];
+  return (signed ? accidentalSign(j.accidental) : '') + SOLFEGE[j.digit - 1];
 }
 
 export function inScale(pitch: number, tonic: number, scaleId: string): boolean {

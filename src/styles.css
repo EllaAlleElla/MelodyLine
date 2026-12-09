@@ -65,7 +65,9 @@ label.check { display: flex; align-items: center; gap: 6px; margin: 4px 0; }
 .workspace { height: 100%; display: flex; flex-direction: column; }
 .topbar, .bottombar { display: flex; align-items: center; gap: 8px; padding: 6px 10px; background: var(--panel); white-space: nowrap; overflow-x: auto; flex: none; }
 .topbar { border-bottom: 1px solid var(--grid); }
-.bottombar { border-top: 1px solid var(--grid); }
+.bottombar { border-top: 1px solid var(--grid); flex-wrap: wrap; overflow: visible; }
+.barside { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.barside.right { margin-left: auto; }
 .bottombar label { margin: 0; }
 .topbar strong { font-size: 15px; }
 .position { font-variant-numeric: tabular-nums; font-size: 15px; min-width: 56px; text-align: center; }

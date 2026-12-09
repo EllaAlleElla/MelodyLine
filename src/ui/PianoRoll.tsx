@@ -1,13 +1,14 @@
 /** The coordinate-plane editor: x is time, y is pitch. */
 import { useEffect, useRef } from 'react';
 import { uid, type Note, type Project } from '../core/types';
-import { accent, accidentalSign, barTicks, beatTicks, durationName, inScale, jianpuLabel, noteName, solfege, toJianpu } from '../core/theory';
+import { accent, accidentalSign, barTicks, beatTicks, durationName, inScale, jianpuLabel, noteName, solfege, spellPitch, toJianpu } from '../core/theory';
 import { bounds, ceilTo, floorTo } from '../core/edit';
 import { DRUM_LANES } from '../core/library';
 import { player } from '../audio/player';
 import { L, activeGroup, commit, currentSnap, endGesture, getState, preview, setState, subscribe, type AppState } from '../state/store';
-import { addNotes, auditionNote, rollSize, select, setCursor, zoom } from '../state/actions';
+import { addNotes, auditionNote, deleteNotes, rollSize, select, setCursor, zoom } from '../state/actions';
 import { noteMenu, emptyMenu, editLyric } from './menus';
+import { menuDismissals } from './dialogs';
 
 /** Numbered-notation digit with real octave dots above or below it. Returns its width. */
 function drawDegree(c: CanvasRenderingContext2D, pitch: number, tonic: number, scaleId: string, x: number, y: number, size: number): number {
@@ -25,7 +26,7 @@ function drawDegree(c: CanvasRenderingContext2D, pitch: number, tonic: number, s
   return width;
 }
 
-const GUTTER = 76;
+const GUTTER = 88;
 const RULER = 28;
 const BAR = 11;
 
@@ -120,8 +121,17 @@ function noteAt(g: Geo, px: number, py: number): Note | null {
 }
 
 type Drag =
-  | { kind: 'note'; x: number; y: number; note: Note; before: Project; axis: 'x' | 'y' | 'both' | null; resize: boolean; wasSelected: boolean; lastPitch: number }
-  | { kind: 'empty'; x: number; y: number; moved: boolean; base: Set<string>; tick: number; originRow: number }
+  | {
+      kind: 'note'; x: number; y: number; note: Note; before: Project; wasSelected: boolean; lastPitch: number;
+      /** Each direction wakes up on its own, so a drag can change pitch and then length. */
+      movedX: boolean; movedY: boolean;
+      /** Alt was held at any point of this drag: move instead of resize. */
+      alt: boolean;
+      edge: boolean;
+      /** This click only woke the window or closed a menu. */
+      inert: boolean;
+    }
+  | { kind: 'empty'; x: number; y: number; moved: boolean; base: Set<string>; tick: number; originRow: number; inert: boolean }
   | { kind: 'pan'; x: number; y: number; scrollX: number; centerRow: number }
   | { kind: 'hbar'; x: number; y: number; scrollX: number; centerRow: number }
   | { kind: 'vbar'; x: number; y: number; scrollX: number; centerRow: number }
@@ -141,6 +151,10 @@ export function PianoRoll() {
     let drag: Drag | null = null;
     let band: { x1: number; y1: number; x2: number; y2: number } | null = null;
     let hover: { x: number; y: number } | null = null;
+    let focusedAt = -Infinity;
+    const focused = () => {
+      focusedAt = performance.now();
+    };
 
     const schedule = () => {
       if (!frame) frame = requestAnimationFrame(draw);
@@ -416,11 +430,15 @@ export function PianoRoll() {
           const tonicRow = (pitch - project.tonic) % 12 === 0;
           c.globalAlpha = inScale(pitch, project.tonic, project.scaleId) ? 1 : 0.5;
           c.font = `${tonicRow ? 'bold ' : ''}${size}px system-ui`;
-          drawDegree(c, pitch, project.tonic, project.scaleId, 8, y + h / 2, size);
+          const used = drawDegree(c, pitch, project.tonic, project.scaleId, 8, y + h / 2, size);
           c.globalAlpha *= 0.55;
           c.font = `${Math.max(8, size - 3)}px system-ui`;
           c.textAlign = 'right';
-          c.fillText(h >= 22 ? `${solfege(pitch, project.tonic, project.scaleId)} ${noteName(pitch)}` : noteName(pitch), GUTTER - 6, y + h / 2);
+          // The accidental is already on the digit; drop the solfège if the two sides would touch.
+          const letter = spellPitch(pitch, project.tonic, project.scaleId);
+          const both = `${solfege(pitch, project.tonic, project.scaleId, false)} ${letter}`;
+          const fits = h >= 22 && 8 + used + 6 + c.measureText(both).width <= GUTTER - 6;
+          c.fillText(fits ? both : letter, GUTTER - 6, y + h / 2);
           c.globalAlpha = 1;
         }
         c.fillStyle = grid;
@@ -465,6 +483,10 @@ export function PianoRoll() {
 
     const down = (e: PointerEvent) => {
       if (!getState().project) return;
+      // Windows delivers the focus event just before the click that caused it.
+      const waking = !document.hasFocus() || performance.now() - focusedAt < 250;
+      const inert = menuDismissals.has(e) || (getState().settings.ignoreFocusClick && waking);
+      focusedAt = -Infinity;
       (document.activeElement as HTMLElement | null)?.blur();
       const { x, y } = local(e);
       const g = geometry(width, height);
@@ -522,16 +544,15 @@ export function PianoRoll() {
           return;
         }
         if (!wasSelected) select(e.shiftKey ? [...state.selection, hit.id] : [hit.id]);
-        if (!g.drum) auditionNote(hit);
+        if (!g.drum && !state.settings.clickDelete) auditionNote(hit);
         const edge = x > g.x(hit.start + hit.duration) - 7 && g.x(hit.start + hit.duration) - g.x(hit.start) > 16;
         drag = {
           kind: 'note', x, y, note: hit, before: state.project!, wasSelected, lastPitch: hit.pitch,
-          axis: e.altKey ? 'both' : null,
-          resize: !e.altKey && (state.settings.horizontalDrag === 'length' || edge),
+          movedX: false, movedY: false, alt: e.altKey, edge, inert,
         };
       } else {
         drag = {
-          kind: 'empty', x, y, moved: false,
+          kind: 'empty', x, y, moved: false, inert,
           base: e.ctrlKey || e.metaKey || e.shiftKey ? new Set(state.selection) : new Set(),
           tick: g.tickAt(x), originRow: rowIndex,
         };
@@ -582,19 +603,21 @@ export function PianoRoll() {
       } else {
         const dx = x - drag.x;
         const dy = y - drag.y;
-        if (!drag.axis) {
-          if (Math.hypot(dx, dy) < 5) return;
-          drag.axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
-        }
+        drag.movedX ||= Math.abs(dx) > 8;
+        drag.movedY ||= Math.abs(dy) > 8;
+        drag.alt ||= e.altKey;
+        if (!drag.movedX && !drag.movedY) return;
+        const resize = !drag.alt && (getState().settings.horizontalDrag === 'length' || drag.edge);
         const snap = currentSnap();
         const selection = getState().selection;
         const original = drag.before.notes.filter((n) => selection.has(n.id));
-        const rowDelta = drag.axis === 'x' ? 0 : Math.round(-dy / g.view.rowHeight);
-        const rawDelta = drag.axis === 'y' ? 0 : dx / g.perTick;
+        const rowDelta = drag.movedY ? Math.round(-dy / g.view.rowHeight) : 0;
+        // Less than half a cell sideways changes nothing, even for notes that sit off the grid.
+        const rawDelta = drag.movedX && Math.abs(dx / g.perTick) >= snap / 2 ? dx / g.perTick : 0;
         const anchor = drag.note;
         let lengthDelta = 0;
         let startDelta = 0;
-        if (drag.resize) {
+        if (resize) {
           const end = anchor.start + anchor.duration + rawDelta;
           const snapped = rawDelta === 0 ? anchor.start + anchor.duration : Math.max(anchor.start + snap, Math.round(end / snap) * snap);
           lengthDelta = snapped - (anchor.start + anchor.duration);
@@ -619,7 +642,7 @@ export function PianoRoll() {
           drag.lastPitch = now.pitch;
           auditionNote(now);
         }
-        canvas.style.cursor = drag.axis === 'y' ? 'ns-resize' : drag.resize ? 'ew-resize' : 'move';
+        canvas.style.cursor = !drag.movedX ? 'ns-resize' : resize ? (drag.movedY ? 'grabbing' : 'ew-resize') : 'move';
       }
       schedule();
     };
@@ -630,9 +653,11 @@ export function PianoRoll() {
       band = null;
       if (!d || !getState().project) return;
       if (d.kind === 'note') {
-        if (d.axis) endGesture(d.before);
-        else if (d.wasSelected && !e.shiftKey) select([d.note.id]);
-      } else if (d.kind === 'empty' && !d.moved) {
+        if (d.movedX || d.movedY) endGesture(d.before);
+        else if (getState().settings.clickDelete && !e.shiftKey && !d.alt && !d.inert && e.type === 'pointerup') {
+          deleteNotes(new Set([d.note.id]));
+        } else if (d.wasSelected && !e.shiftKey) select([d.note.id]);
+      } else if (d.kind === 'empty' && !d.moved && !d.inert) {
         const state = getState();
         const g = geometry(width, height);
         const pitch = g.rows[d.originRow];
@@ -700,6 +725,7 @@ export function PianoRoll() {
     canvas.addEventListener('wheel', wheel, { passive: false });
     canvas.addEventListener('dblclick', dblclick);
     canvas.addEventListener('contextmenu', noContext);
+    window.addEventListener('focus', focused);
     resize();
     return () => {
       observer.disconnect();
@@ -714,6 +740,7 @@ export function PianoRoll() {
       canvas.removeEventListener('wheel', wheel);
       canvas.removeEventListener('dblclick', dblclick);
       canvas.removeEventListener('contextmenu', noContext);
+      window.removeEventListener('focus', focused);
     };
   }, []);
 

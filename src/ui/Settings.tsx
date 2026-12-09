@@ -174,6 +174,14 @@ export function SettingsPage() {
               <option value="move">{L('移动位置（拖右边缘改长度）', 'moves it (drag the right edge to resize)')}</option>
             </select>
           </label>
+          <label className="check">
+            <input type="checkbox" checked={settings.clickDelete} onChange={(e) => void updateSettings({ clickDelete: e.target.checked })} />
+            {L('左键点击已有的音符直接删除（拖动仍然是编辑）', 'Left-click an existing note to delete it (dragging still edits)')}
+          </label>
+          <label className="check">
+            <input type="checkbox" checked={settings.ignoreFocusClick} onChange={(e) => void updateSettings({ ignoreFocusClick: e.target.checked })} />
+            {L('从别的窗口点回来的那一下，不放置也不删除音符', 'The click that switches back to this window adds or deletes nothing')}
+          </label>
           <label>
             {L('粘贴时自动对齐', 'Paste alignment')}
             <select value={settings.pasteAlign} onChange={(e) => void updateSettings({ pasteAlign: e.target.value as 'none' | 'beat' | 'bar' })}>

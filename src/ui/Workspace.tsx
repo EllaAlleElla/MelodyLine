@@ -134,42 +134,45 @@ function BottomBar() {
   const group = useStore((s) => s.project!.groups.find((g) => g.id === s.activeGroupId));
   return (
     <footer className="bottombar">
-      <button onClick={() => playFrom('start')}>⏮ {L('从头听', 'From start')}</button>
-      <button className="primary" onClick={() => (playing ? player.stop() : playFrom('view'))}>
-        {playing ? `■ ${L('停止', 'Stop')}` : `▶ ${L('从这里听', 'From view')}`}
-      </button>
-      <button onClick={() => playFrom('cursor')}>⏵ {L('从光标听', 'From cursor')}</button>
-      <button className={loop ? 'on' : ''} onClick={() => setState({ loop: !loop })}>{L('循环', 'Loop')}</button>
-      <button className={metronome ? 'on' : ''} onClick={() => setState({ metronome: !metronome })}>{L('节拍器', 'Click')}</button>
-      <Position />
-      <span className="spacer" />
-      <span className="muted" title={L('键盘输入键，从 1 到 7', 'Note keys for 1 to 7')}>
-        ⌨ {noteKeys.join('')} {octave ? (octave > 0 ? `+${octave}` : octave) : ''} {accidental > 0 ? '♯' : accidental < 0 ? '♭' : ''}
-      </span>
-      {group && <span className="chip" onClick={() => setState({ tab: 'groups' })}><i style={{ background: group.color }} />{group.name}</span>}
-      <label className="inline">
-        {L('格子', 'Grid')}
-        <select value={snapMode} onChange={(e) => { setState({ snapMode: e.target.value as SnapMode }); e.target.blur(); }}>
-          <option value="auto">{L('自动', 'Auto')}{snapMode === 'auto' ? ` · ${durationName(currentSnap(), lang)}` : ''}</option>
-          <option value="beat">{L('一拍', '1 beat')}</option>
-          <option value="half">{L('半拍', '1/2 beat')}</option>
-          <option value="quarter">{L('1/4 拍', '1/4 beat')}</option>
-          <option value="eighth">{L('1/8 拍', '1/8 beat')}</option>
-          <option value="triplet">{L('三连音', 'Triplet')}</option>
-        </select>
-      </label>
-      <label className="check">
-        <input type="checkbox" checked={chromatic} onChange={(e) => { setState({ chromatic: e.target.checked }); e.target.blur(); }} />
-        {L('显示半音', 'Chromatic')}
-      </label>
-      <span className="zoom">
-        {L('时间', 'Time')}
-        <button onClick={() => zoom('x', 1 / 1.5)}>－</button>
-        <button onClick={() => zoom('x', 1.5)}>＋</button>
-        {L('音高', 'Pitch')}
-        <button onClick={() => zoom('y', 1 / 1.2)}>－</button>
-        <button onClick={() => zoom('y', 1.2)}>＋</button>
-      </span>
+      <div className="barside">
+        <span className="muted" title={L('键盘输入键，从 1 到 7', 'Note keys for 1 to 7')}>
+          ⌨ {noteKeys.join('')} {octave ? (octave > 0 ? `+${octave}` : octave) : ''} {accidental > 0 ? '♯' : accidental < 0 ? '♭' : ''}
+        </span>
+        {group && <span className="chip" onClick={() => setState({ tab: 'groups' })}><i style={{ background: group.color }} />{group.name}</span>}
+        <label className="inline">
+          {L('格子', 'Grid')}
+          <select value={snapMode} onChange={(e) => { setState({ snapMode: e.target.value as SnapMode }); e.target.blur(); }}>
+            <option value="auto">{L('自动', 'Auto')}{snapMode === 'auto' ? ` · ${durationName(currentSnap(), lang)}` : ''}</option>
+            <option value="beat">{L('一拍', '1 beat')}</option>
+            <option value="half">{L('半拍', '1/2 beat')}</option>
+            <option value="quarter">{L('1/4 拍', '1/4 beat')}</option>
+            <option value="eighth">{L('1/8 拍', '1/8 beat')}</option>
+            <option value="triplet">{L('三连音', 'Triplet')}</option>
+          </select>
+        </label>
+        <label className="check">
+          <input type="checkbox" checked={chromatic} onChange={(e) => { setState({ chromatic: e.target.checked }); e.target.blur(); }} />
+          {L('显示半音', 'Chromatic')}
+        </label>
+        <span className="zoom">
+          {L('时间', 'Time')}
+          <button onClick={() => zoom('x', 1 / 1.5)}>－</button>
+          <button onClick={() => zoom('x', 1.5)}>＋</button>
+          {L('音高', 'Pitch')}
+          <button onClick={() => zoom('y', 1 / 1.2)}>－</button>
+          <button onClick={() => zoom('y', 1.2)}>＋</button>
+        </span>
+      </div>
+      <div className="barside right">
+        <button onClick={() => playFrom('start')}>⏮ {L('从头听', 'From start')}</button>
+        <button className="primary" onClick={() => (playing ? player.stop() : playFrom('view'))}>
+          {playing ? `■ ${L('停止', 'Stop')}` : `▶ ${L('从这里听', 'From view')}`}
+        </button>
+        <button onClick={() => playFrom('cursor')}>⏵ {L('从光标听', 'From cursor')}</button>
+        <button className={loop ? 'on' : ''} onClick={() => setState({ loop: !loop })}>{L('循环', 'Loop')}</button>
+        <button className={metronome ? 'on' : ''} onClick={() => setState({ metronome: !metronome })}>{L('节拍器', 'Click')}</button>
+        <Position />
+      </div>
     </footer>
   );
 }

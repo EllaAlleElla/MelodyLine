@@ -124,6 +124,9 @@ function MenuList({ items }: { items: MenuItem[] }) {
   );
 }
 
+/** Clicks that were spent on closing a context menu, so the editor can ignore them. */
+export const menuDismissals = new WeakSet<Event>();
+
 export function ContextMenu() {
   const menu = useStore((s) => s.menu);
   const ref = useRef<HTMLDivElement>(null);
@@ -138,7 +141,9 @@ export function ContextMenu() {
   useEffect(() => {
     if (!menu) return;
     const away = (e: PointerEvent) => {
-      if (!ref.current?.contains(e.target as Node)) setState({ menu: null });
+      if (ref.current?.contains(e.target as Node)) return;
+      if (e.button === 0) menuDismissals.add(e);
+      setState({ menu: null });
     };
     window.addEventListener('pointerdown', away, true);
     return () => window.removeEventListener('pointerdown', away, true);

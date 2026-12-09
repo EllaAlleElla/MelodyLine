@@ -88,6 +88,10 @@ export interface Settings {
   customTheme: ThemeColors;
   noteStyle: 'block' | 'line';
   horizontalDrag: 'length' | 'move';
+  /** Left-clicking an existing note removes it. */
+  clickDelete: boolean;
+  /** The click that brings the window to the front does not add or delete notes. */
+  ignoreFocusClick: boolean;
   pasteAlign: AlignMode;
   keys: Record<ActionId, string>;
   noteKeys: string[];
@@ -104,6 +108,8 @@ export function withDefaults(raw: Partial<Settings> | undefined, locale: string)
     customTheme: { ...THEMES.dark },
     noteStyle: 'block',
     horizontalDrag: 'length',
+    clickDelete: false,
+    ignoreFocusClick: true,
     pasteAlign: 'beat',
     keys: DEFAULT_KEYS,
     noteKeys: NOTE_KEY_PRESETS[0].keys,
