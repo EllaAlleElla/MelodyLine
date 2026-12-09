@@ -93,7 +93,15 @@ export function withPreferredSounds(project: Project, preferred: Record<SoundKin
   return { ...project, groups: project.groups.map((g) => (g.kind === 'drum' ? g : { ...g, instrument: preferred[g.kind] })) };
 }
 
+export interface LessonProgress {
+  chapter: string;
+  scroll: number;
+}
+
 export interface Settings {
+  /** Length of a newly placed or typed note in ticks; 0 follows the time signature's beat. */
+  placeLength: number;
+  lessonProgress: LessonProgress;
   defaultInstruments: Record<SoundKind, InstrumentId>;
   language: Lang;
   saveDir: string;
@@ -125,6 +133,8 @@ export function withDefaults(raw: Partial<Settings> | undefined, locale: string)
     clickDelete: false,
     ignoreFocusClick: true,
     pasteAlign: 'beat',
+    placeLength: 0,
+    lessonProgress: { chapter: '', scroll: 0 },
     keys: DEFAULT_KEYS,
     defaultInstruments: DEFAULT_INSTRUMENTS,
     noteKeys: NOTE_KEY_PRESETS[0].keys,

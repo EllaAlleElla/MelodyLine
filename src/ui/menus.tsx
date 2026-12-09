@@ -7,7 +7,7 @@ import type { AlignMode } from '../core/edit';
 import { player } from '../audio/player';
 import { L, closeModal, getState, openModal, selectedNotes, setState, toast, updateSettings, type MenuItem } from '../state/store';
 import {
-  copySelection, cutSelection, deleteNotes, duplicateSelection, editSelection, moveSelection, paste, select, setCursor,
+  alignSelectionToBar, closeGaps, copySelection, cutSelection, deleteNotes, dotSelection, duplicateSelection, editSelection, moveSelection, paste, select, setCursor,
 } from '../state/actions';
 import { Modal, askText } from './dialogs';
 import { INSTRUMENTS, instrumentName } from './common';
@@ -110,7 +110,18 @@ export function noteMenu(x: number, y: number, note: Note) {
         .map((g) => ({ label: g.name, checked: g.id === note.groupId, action: () => editSelection(() => ({ groupId: g.id })) })),
     },
     { label: L('颜色', 'Colour'), children: [{ swatches: { colors: GROUP_COLORS, pick: (color) => editSelection(() => ({ color })) } }] },
+    { separator: true },
+    { label: L('增加附点（时值 ×1.5）', 'Add a dot (×1.5 length)'), action: () => dotSelection(true) },
+    { label: L('去掉附点', 'Remove the dot'), action: () => dotSelection(false) },
+    {
+      label: L('对齐', 'Align'),
+      children: [
+        { label: L('对齐到小节开头', 'To the start of the bar'), action: () => alignSelectionToBar('start') },
+        { label: L('对齐到小节结尾', 'To the end of the bar'), action: () => alignSelectionToBar('end') },
+      ],
+    },
   ];
+  if (many) items.splice(2, 0, { label: L('一键对齐（去掉音符间的空隙）', 'Close gaps between notes'), action: closeGaps });
   if (group.kind !== 'drum') {
     items.push(
       {

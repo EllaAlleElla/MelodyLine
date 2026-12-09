@@ -5,7 +5,7 @@ import { accent, accidentalSign, barTicks, beatTicks, durationName, inScale, jia
 import { bounds, ceilTo, floorTo } from '../core/edit';
 import { DRUM_LANES } from '../core/library';
 import { player } from '../audio/player';
-import { L, activeGroup, commit, currentSnap, endGesture, getState, preview, setState, subscribe, type AppState } from '../state/store';
+import { L, activeGroup, commit, currentSnap, endGesture, getState, placeStartSnap, placeTicks, preview, setState, subscribe, type AppState } from '../state/store';
 import { addNotes, auditionNote, deleteNotes, rollSize, select, setCursor, zoom } from '../state/actions';
 import { noteMenu, emptyMenu, editLyric } from './menus';
 import { menuDismissals } from './dialogs';
@@ -334,10 +334,10 @@ export function PianoRoll() {
         const i = g.rowAt(hover.y);
         const group = activeGroup();
         if (rows[i] !== undefined && group && !noteAt(g, hover.x, hover.y)) {
-          const t = floorTo(g.tickAt(hover.x), snap);
+          const t = floorTo(g.tickAt(hover.x), placeStartSnap());
           c.globalAlpha = 0.28;
           c.fillStyle = group.color;
-          c.fillRect(g.x(t), g.rowTop(i) + 1.5, snap * g.perTick - 1, h - 3);
+          c.fillRect(g.x(t), g.rowTop(i) + 1.5, placeTicks() * g.perTick - 1, h - 3);
           c.globalAlpha = 1;
         }
       }
@@ -666,11 +666,10 @@ export function PianoRoll() {
         if (state.selection.size > 1) select([]);
         else if (pitch !== undefined && group && d.tick >= 0 && d.x < width - BAR && d.y < height - BAR) {
           if (group.hidden) commit((p) => ({ ...p, groups: p.groups.map((gr) => (gr.id === group.id ? { ...gr, hidden: false } : gr)) }));
-          const snap = currentSnap();
-          const note: Note = { id: uid(), pitch, start: floorTo(d.tick, snap), duration: snap, groupId: group.id, velocity: 96 };
+          const note: Note = { id: uid(), pitch, start: floorTo(d.tick, placeStartSnap()), duration: placeTicks(), groupId: group.id, velocity: 96 };
           addNotes([note]);
           select([]);
-          setCursor(ceilTo(note.start + note.duration, snap));
+          setCursor(note.start + note.duration);
           auditionNote(note);
         }
       }

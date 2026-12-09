@@ -1,8 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { CHAPTERS } from '../tutorial/content';
 import { parseJianpu } from '../core/jianpuText';
 import { player } from '../audio/player';
-import { L, setState, useStore } from '../state/store';
+import { L, getState, setState, updateSettings, useStore } from '../state/store';
 
 function Example({ source }: { source: string }) {
   const play = () => {
@@ -34,8 +34,33 @@ function Body({ text }: { text: string }) {
 export function TutorialPage() {
   const backPage = useStore((s) => s.backPage);
   const language = useStore((s) => s.settings.language);
-  const [index, setIndex] = useState(0);
+  const [index, setIndex] = useState(() => Math.max(0, CHAPTERS.findIndex((c) => c.id === getState().settings.lessonProgress.chapter)));
   const chapter = CHAPTERS[index][language];
+  const article = useRef<HTMLElement>(null);
+  const resume = useRef(true);
+  const timer = useRef(0);
+  const latest = useRef({ chapter: CHAPTERS[index].id, scroll: 0 });
+
+  const save = () => {
+    window.clearTimeout(timer.current);
+    const p = getState().settings.lessonProgress;
+    if (p.chapter !== latest.current.chapter || p.scroll !== latest.current.scroll) void updateSettings({ lessonProgress: { ...latest.current } });
+  };
+
+  // Reopen where the reader stopped, once; later chapter changes start at the top.
+  useLayoutEffect(() => {
+    latest.current = { chapter: CHAPTERS[index].id, scroll: 0 };
+    const saved = getState().settings.lessonProgress;
+    if (resume.current && saved.chapter === CHAPTERS[index].id) {
+      article.current!.scrollTop = saved.scroll;
+      latest.current.scroll = saved.scroll;
+    } else {
+      article.current!.scrollTop = 0;
+      save();
+    }
+    resume.current = false;
+  }, [index]);
+  useEffect(() => save, []);
   return (
     <div className="page">
       <header>
@@ -48,7 +73,14 @@ export function TutorialPage() {
             <button key={c.id} className={i === index ? 'on' : ''} onClick={() => { player.stop(); setIndex(i); }}>{c[language].title}</button>
           ))}
         </nav>
-        <article key={index}>
+        <article
+          ref={article}
+          onScroll={(e) => {
+            latest.current.scroll = Math.round(e.currentTarget.scrollTop);
+            window.clearTimeout(timer.current);
+            timer.current = window.setTimeout(save, 400);
+          }}
+        >
           <h2>{chapter.title}</h2>
           <Body text={chapter.body} />
           <div className="row">

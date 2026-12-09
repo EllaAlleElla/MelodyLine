@@ -257,12 +257,15 @@ export function snapTicks(mode: SnapMode, pxPerBeat: number, ts: TimeSignature):
     case 'triplet':
       return beat / 3;
     default:
-      if (pxPerBeat >= 360) return beat / 8;
-      if (pxPerBeat >= 180) return beat / 4;
+      if (pxPerBeat >= 260) return beat / 8;
+      if (pxPerBeat >= 150) return beat / 4;
       if (pxPerBeat >= 90) return beat / 2;
       return beat;
   }
 }
+
+/** Lengths offered for newly placed notes (ticks). 0 stands for "one beat of the time signature". */
+export const PLACE_LENGTHS = [1920, 1440, 960, 720, 480, 360, 320, 240, 180, 160, 120, 60];
 
 export function durationName(ticks: number, lang: 'zh' | 'en'): string {
   const table: [number, string, string][] = [
@@ -273,6 +276,8 @@ export function durationName(ticks: number, lang: 'zh' | 'en'): string {
     [PPQ, '四分音符', 'quarter'],
     [PPQ * 0.75, '附点八分音符', 'dotted eighth'],
     [PPQ / 2, '八分音符', 'eighth'],
+    [PPQ * 2 / 3, '三连音四分', 'quarter triplet'],
+    [PPQ * 3 / 8, '附点十六分音符', 'dotted 16th'],
     [PPQ / 3, '三连音八分', 'eighth triplet'],
     [PPQ / 4, '十六分音符', '16th'],
     [PPQ / 8, '三十二分音符', '32nd'],

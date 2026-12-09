@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { TONIC_SHORT, barTicks, beatTicks, getScale, type SnapMode, durationName } from '../core/theory';
+import { PLACE_LENGTHS, TONIC_SHORT, barTicks, beatTicks, getScale, type SnapMode, durationName } from '../core/theory';
 import type { ExportFormat } from '../state/settings';
 import { player } from '../audio/player';
-import { L, closeModal, currentSnap, getState, openModal, redo, setState, undo, useStore, type Tab } from '../state/store';
+import { L, closeModal, currentSnap, flushSave, getState, openModal, redo, setState, toast, undo, updateSettings, useStore, type Tab } from '../state/store';
 import { closeProject, exportAs, importFile, EXPORT_FORMATS } from '../state/files';
 import { zoom } from '../state/actions';
 import { playFrom } from './keyboard';
@@ -12,7 +12,8 @@ import { GroupsTab } from './tabs/Groups';
 import { LibraryTab } from './tabs/Library';
 import { RecordTab } from './tabs/Record';
 import { SoundTab } from './tabs/Sound';
-import { Modal } from './dialogs';
+import { Modal, askText } from './dialogs';
+import { bridge } from '../state/bridge';
 import { JianpuInput } from './JianpuInput';
 
 const TABS: { id: Tab; icon: string; zh: string; en: string; view: () => React.ReactNode }[] = [
@@ -77,6 +78,21 @@ function ExportDialog() {
   );
 }
 
+async function renameCurrent() {
+  const { project, projectId } = getState();
+  if (!project || !projectId) return;
+  const name = await askText(L('重命名工程', 'Rename project'), project.name);
+  if (!name || name === project.name) return;
+  try {
+    await flushSave(); // the folder is about to move, so nothing may still be waiting to save under the old name
+    const id = await bridge.renameProject(projectId, name);
+    const named = <T extends { name: string }>(p: T): T => ({ ...p, name });
+    setState((s) => ({ projectId: id, project: named(s.project!), past: s.past.map(named), future: s.future.map(named) }));
+  } catch (e) {
+    toast(L('重命名失败：', 'Rename failed: ') + (e as Error).message);
+  }
+}
+
 function TopBar() {
   const project = useStore((s) => s.project!);
   const canUndo = useStore((s) => s.past.length > 0);
@@ -85,7 +101,9 @@ function TopBar() {
   return (
     <header className="topbar">
       <button onClick={() => void closeProject()}>‹ {L('工程列表', 'Projects')}</button>
-      <strong>{project.name}</strong>
+      <button className="title" onClick={() => void renameCurrent()} title={L('点击重命名工程', 'Click to rename')}>
+        <strong>{project.name}</strong> <span className="pencil">✎</span>
+      </button>
       <span className="muted">
         1={TONIC_SHORT[project.tonic]} · {L(getScale(project.scaleId).zh, getScale(project.scaleId).en)} · {project.timeSig.numerator}/{project.timeSig.denominator} · ♩={project.bpm}
       </span>
@@ -131,6 +149,7 @@ function BottomBar() {
   const accidental = useStore((s) => s.inputAccidental);
   const lang = useStore((s) => s.settings.language);
   const noteKeys = useStore((s) => s.settings.noteKeys);
+  const placeLength = useStore((s) => s.settings.placeLength);
   useStore((s) => s.view.pxPerBeat);
   useStore((s) => s.project!.timeSig);
   const group = useStore((s) => s.project!.groups.find((g) => g.id === s.activeGroupId));
@@ -141,7 +160,14 @@ function BottomBar() {
           ⌨ {noteKeys.join('')} {octave ? (octave > 0 ? `+${octave}` : octave) : ''} {accidental > 0 ? '♯' : accidental < 0 ? '♭' : ''}
         </span>
         {group && <span className="chip" onClick={() => setState({ tab: 'groups' })}><i style={{ background: group.color }} />{group.name}</span>}
-        <label className="inline">
+        <label className="inline" title={L('点一下放下的音符有多长（默认跟随拍号，一拍）', 'Length of a note placed with one click (default: one beat)')}>
+          {L('放置时值', 'New note')}
+          <select value={placeLength} onChange={(e) => { void updateSettings({ placeLength: +e.target.value }); e.target.blur(); }}>
+            <option value={0}>{L('一拍（跟随拍号）', '1 beat (time signature)')}</option>
+            {PLACE_LENGTHS.map((t) => <option key={t} value={t}>{durationName(t, lang)}</option>)}
+          </select>
+        </label>
+        <label className="inline" title={L('拖拽调整时的吸附精度；Ctrl+滚轮放大时间轴会自动变细', 'Snapping while dragging; zoom time in to make it finer')}>
           {L('格子', 'Grid')}
           <select value={snapMode} onChange={(e) => { setState({ snapMode: e.target.value as SnapMode }); e.target.blur(); }}>
             <option value="auto">{L('自动', 'Auto')}{snapMode === 'auto' ? ` · ${durationName(currentSnap(), lang)}` : ''}</option>

@@ -4,7 +4,7 @@ import { barTicks, beatTicks, drumForDigit, fromScaleDigit } from './helpers';
 import { alignUnit, bounds, ceilTo, clampPitch, makeClip, pasteClip, shiftByScale, type AlignMode } from '../core/edit';
 import { applyRhythm, type Draft } from '../core/library';
 import { player } from '../audio/player';
-import { L, activeGroup, commit, currentSnap, getState, selectedNotes, setState, toast } from './store';
+import { L, activeGroup, commit, currentSnap, getState, placeTicks, selectedNotes, setState, toast } from './store';
 
 export function select(ids: Iterable<string>) {
   setState({ selection: new Set(ids) });
@@ -60,6 +60,51 @@ export function moveSelection(deltaTicks: number, steps: number, semitones = 0) 
 export function resizeSelection(delta: number) {
   const min = Math.min(currentSnap(), 60);
   editSelection((n) => ({ duration: Math.max(min, n.duration + delta) }));
+}
+
+/** Lengthen by half (a dot) or take the dot away again. */
+export function dotSelection(add: boolean) {
+  editSelection((n) => {
+    if (add) return { duration: Math.round((n.duration * 3) / 2) };
+    return n.duration % 3 === 0 ? { duration: (n.duration * 2) / 3 } : {};
+  });
+}
+
+/** Slide each selected note so it starts, or ends, on the barline of the bar it begins in. */
+export function alignSelectionToBar(where: 'start' | 'end') {
+  const { project } = getState();
+  if (!project) return;
+  const bar = barTicks(project.timeSig);
+  editSelection((n) => {
+    const barStart = Math.floor((n.start + 1e-6) / bar) * bar;
+    return { start: where === 'start' ? barStart : Math.max(barStart, barStart + bar - n.duration) };
+  });
+}
+
+/**
+ * Remove the silences between the selected notes of each group by pulling later ones left.
+ * Notes that overlap on purpose keep overlapping, and the first note stays where it is.
+ */
+export function closeGaps() {
+  const notes = selectedNotes();
+  if (notes.length < 2) return;
+  const changed: Note[] = [];
+  for (const groupId of new Set(notes.map((n) => n.groupId))) {
+    const own = notes.filter((n) => n.groupId === groupId).sort((a, b) => a.start - b.start);
+    let shift = 0;
+    let reach = own[0].start;
+    for (const n of own) {
+      let start = n.start - shift;
+      if (start > reach) {
+        shift += start - reach;
+        start = reach;
+      }
+      reach = Math.max(reach, start + n.duration);
+      if (start !== n.start) changed.push({ ...n, start });
+    }
+  }
+  if (changed.length) replaceNotes(changed);
+  else toast(L('这些音符之间本来就没有空隙', 'There are no gaps to close'));
 }
 
 export function copySelection(): boolean {
@@ -189,7 +234,7 @@ export function typeDegree(digit: number, octaveBoost = 0) {
   const { project, cursor, inputOctave, inputAccidental } = getState();
   const group = activeGroup();
   if (!project || !group) return;
-  const step = currentSnap();
+  const step = placeTicks();
   const pitch =
     group.kind === 'drum'
       ? drumForDigit(digit)
@@ -204,13 +249,13 @@ export function typeDegree(digit: number, octaveBoost = 0) {
 
 export function typeRest() {
   const { cursor } = getState();
-  setCursor(cursor + currentSnap());
+  setCursor(cursor + placeTicks());
   revealTick(getState().cursor);
 }
 
 export function typeExtend() {
   const { project, cursor } = getState();
-  const step = currentSnap();
+  const step = placeTicks();
   const targets = project?.notes.filter((n) => lastTyped.includes(n.id) && n.start + n.duration === cursor) ?? [];
   if (!targets.length) return;
   replaceNotes(targets.map((n) => ({ ...n, duration: n.duration + step })));
@@ -232,7 +277,7 @@ export function typeErase() {
 
 export function zoom(axis: 'x' | 'y', factor: number) {
   const { view } = getState();
-  if (axis === 'x') setState({ view: { ...view, pxPerBeat: Math.max(12, Math.min(720, view.pxPerBeat * factor)) } });
+  if (axis === 'x') setState({ view: { ...view, pxPerBeat: Math.max(12, Math.min(1440, view.pxPerBeat * factor)) } });
   else setState({ view: { ...view, rowHeight: Math.max(12, Math.min(64, view.rowHeight * factor)) } });
 }
 

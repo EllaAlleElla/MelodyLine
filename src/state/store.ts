@@ -1,7 +1,7 @@
 import { useSyncExternalStore, type ReactNode } from 'react';
 import type { Note, Project } from '../core/types';
 import type { Clip } from '../core/edit';
-import { snapTicks, type SnapMode } from '../core/theory';
+import { beatTicks, snapTicks, type SnapMode } from '../core/theory';
 import { bridge } from './bridge';
 import { withDefaults, type Settings } from './settings';
 
@@ -167,6 +167,21 @@ export const selectedNotes = (): Note[] => state.project?.notes.filter((n) => st
 
 export const activeGroup = () =>
   state.project?.groups.find((g) => g.id === state.activeGroupId) ?? state.project?.groups[0];
+
+/** Length given to a note when it is placed or typed. The time signature only sets the default. */
+export function placeTicks(): number {
+  const { project, settings } = getState();
+  return settings.placeLength || (project ? beatTicks(project.timeSig) : 480);
+}
+
+/** How finely a click may position a new note: the grid, refined so the chosen length fits on it. */
+export function placeStartSnap(): number {
+  const length = placeTicks();
+  if (length % 160 === 0 && length % 120 !== 0) return 160; // triplets
+  let snap = currentSnap();
+  while (snap > length && snap > 60) snap /= 2;
+  return snap;
+}
 
 export function currentSnap(): number {
   const { project, snapMode, view } = state;

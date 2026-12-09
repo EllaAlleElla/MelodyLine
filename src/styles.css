@@ -69,7 +69,11 @@ label.check { display: flex; align-items: center; gap: 6px; margin: 4px 0; }
 .barside { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .barside.right { margin-left: auto; }
 .bottombar label { margin: 0; }
+.bottombar label.inline > select { flex: none; max-width: 130px; }
 .topbar strong { font-size: 15px; }
+.topbar .title { background: transparent; border-color: transparent; padding: 2px 8px; }
+.topbar .title .pencil { opacity: 0; margin-left: 4px; }
+.topbar .title:hover .pencil { opacity: 0.7; }
 .position { font-variant-numeric: tabular-nums; font-size: 15px; min-width: 56px; text-align: center; }
 .chip { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
 .chip i { width: 12px; height: 12px; border-radius: 3px; }
