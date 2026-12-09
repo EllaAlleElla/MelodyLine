@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import type { GroupKind, InstrumentId } from '../../core/types';
-import { defaultInstrument } from '../../core/types';
 import { getUtauBank } from '../../audio/player';
-import { L, commit, useStore } from '../../state/store';
+import { L, commit, getState, useStore } from '../../state/store';
 import { addGroup, removeGroup, selectGroup, setActiveGroup, updateGroup } from '../../state/actions';
 import { confirmAction } from '../dialogs';
 import { GROUP_KINDS, INSTRUMENTS, instrumentName, kindName } from '../common';
@@ -51,7 +50,7 @@ export function GroupsTab() {
                     value={g.kind}
                     onChange={(e) => {
                       const next = e.target.value as GroupKind;
-                      updateGroup(g.id, { kind: next, instrument: defaultInstrument(next) });
+                      updateGroup(g.id, { kind: next, instrument: next === 'drum' ? 'drums' : getState().settings.defaultInstruments[next] });
                     }}
                     disabled={count > 0 && g.kind === 'drum'}
                   >

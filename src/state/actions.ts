@@ -140,6 +140,7 @@ export function setActiveGroup(group: Group) {
 export function addGroup(kind: GroupKind, name: string): Group {
   const count = getState().project!.groups.length;
   const group = makeGroup(name, kind, GROUP_COLORS[count % GROUP_COLORS.length]);
+  if (kind !== 'drum') group.instrument = getState().settings.defaultInstruments[kind];
   commit((p) => ({ ...p, groups: [...p.groups, group] }));
   return group;
 }

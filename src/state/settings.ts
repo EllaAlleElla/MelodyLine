@@ -1,4 +1,5 @@
 import type { AlignMode } from '../core/edit';
+import { defaultInstrument, type GroupKind, type InstrumentId, type Project } from '../core/types';
 import type { UserPreset } from '../core/library';
 
 export type Lang = 'zh' | 'en';
@@ -31,6 +32,7 @@ export const ACTIONS = [
   ['tabGroups', 'Alt+3', '切到“分组”页签', 'Groups tab'],
   ['tabLibrary', 'Alt+4', '切到“和弦鼓点”页签', 'Library tab'],
   ['tabRecord', 'Alt+5', '切到“录音”页签', 'Recording tab'],
+  ['tabSound', 'Alt+6', '切到“音色”页签', 'Sounds tab'],
   ['openSettings', 'Ctrl+,', '打开设置', 'Open settings'],
   ['openTutorial', 'F1', '打开乐理教学', 'Open lessons'],
   ['zoomInX', 'Ctrl+=', '时间轴放大', 'Zoom time in'],
@@ -80,7 +82,19 @@ export const NOTE_KEY_PRESETS: { id: string; keys: string[] }[] = [
   { id: 'ZXCVBNM', keys: ['Z', 'X', 'C', 'V', 'B', 'N', 'M'] },
 ];
 
+export type SoundKind = Exclude<GroupKind, 'drum'>;
+
+export const DEFAULT_INSTRUMENTS = Object.fromEntries(
+  (['melody', 'chord', 'vocal', 'bass', 'other'] as const).map((k) => [k, defaultInstrument(k)]),
+) as Record<SoundKind, InstrumentId>;
+
+/** Give a freshly made project the user's preferred sound for each kind of group. */
+export function withPreferredSounds(project: Project, preferred: Record<SoundKind, InstrumentId>): Project {
+  return { ...project, groups: project.groups.map((g) => (g.kind === 'drum' ? g : { ...g, instrument: preferred[g.kind] })) };
+}
+
 export interface Settings {
+  defaultInstruments: Record<SoundKind, InstrumentId>;
   language: Lang;
   saveDir: string;
   defaultExport: ExportFormat;
@@ -112,6 +126,7 @@ export function withDefaults(raw: Partial<Settings> | undefined, locale: string)
     ignoreFocusClick: true,
     pasteAlign: 'beat',
     keys: DEFAULT_KEYS,
+    defaultInstruments: DEFAULT_INSTRUMENTS,
     noteKeys: NOTE_KEY_PRESETS[0].keys,
     userPresets: [],
     utauDir: '',
@@ -120,6 +135,7 @@ export function withDefaults(raw: Partial<Settings> | undefined, locale: string)
     ...base,
     ...raw,
     keys: { ...DEFAULT_KEYS, ...raw?.keys },
+    defaultInstruments: { ...DEFAULT_INSTRUMENTS, ...raw?.defaultInstruments },
     customTheme: { ...base.customTheme, ...raw?.customTheme },
   };
 }

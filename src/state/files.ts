@@ -8,7 +8,7 @@ import { exportUst, importUst } from '../core/ust';
 import { renderWav, player, setUtauBank } from '../audio/player';
 import { UtauBank, decodeOto, parseOto } from '../audio/utau';
 import { bridge, type Voicebank } from './bridge';
-import type { ExportFormat } from './settings';
+import { withPreferredSounds, type ExportFormat } from './settings';
 import { L, flushSave, getState, markSaved, setState, toast } from './store';
 
 export function enterProject(id: string, project: Project) {
@@ -44,7 +44,8 @@ export async function createProject(project: Project) {
   enterProject(id, project);
 }
 
-export const blankProject = (name: string) => newProject(name, getState().settings.language);
+export const blankProject = (name: string) =>
+  withPreferredSounds(newProject(name, getState().settings.language), getState().settings.defaultInstruments);
 
 export async function closeProject() {
   player.stop();
@@ -78,6 +79,8 @@ export async function importFile() {
       project.recordings = [];
     } else if (['mid', 'midi', 'rmi'].includes(ext)) ({ project, warnings } = importMidi(file.bytes, stem(file.name), lang));
     else throw new Error(L('不支持的格式。Cakewalk 的 .cwp 请先“另存为 MIDI”', 'Unsupported format. Save Cakewalk .cwp files as MIDI first'));
+    // Notation text and UST carry no sounds of their own; MIDI and project files do.
+    if (ext === 'ust' || ext === 'txt') project = withPreferredSounds(project, getState().settings.defaultInstruments);
     await flushSave();
     await createProject(project);
     toast(warnings.length ? warnings.join('；') : L('导入成功，已建立新工程', 'Imported into a new project'));

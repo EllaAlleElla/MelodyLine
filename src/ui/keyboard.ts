@@ -43,6 +43,7 @@ const HANDLERS: Record<ActionId, Handler> = {
   tabGroups: () => setState({ tab: 'groups' }),
   tabLibrary: () => setState({ tab: 'library' }),
   tabRecord: () => setState({ tab: 'record' }),
+  tabSound: () => setState({ tab: 'sound' }),
   openSettings: () => setState({ page: 'settings', backPage: 'work' }),
   openTutorial: () => setState({ page: 'tutorial', backPage: 'work' }),
   zoomInX: () => zoom('x', 1.5),

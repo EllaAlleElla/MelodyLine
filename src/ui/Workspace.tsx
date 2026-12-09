@@ -11,6 +11,7 @@ import { ScaleTab, MeterTab } from './tabs/ScaleMeter';
 import { GroupsTab } from './tabs/Groups';
 import { LibraryTab } from './tabs/Library';
 import { RecordTab } from './tabs/Record';
+import { SoundTab } from './tabs/Sound';
 import { Modal } from './dialogs';
 import { JianpuInput } from './JianpuInput';
 
@@ -20,6 +21,7 @@ const TABS: { id: Tab; icon: string; zh: string; en: string; view: () => React.R
   { id: 'groups', icon: '▤', zh: '分组', en: 'Groups', view: () => <GroupsTab /> },
   { id: 'library', icon: '♬', zh: '和弦鼓点', en: 'Library', view: () => <LibraryTab /> },
   { id: 'record', icon: '●', zh: '录音', en: 'Record', view: () => <RecordTab /> },
+  { id: 'sound', icon: '∿', zh: '音色', en: 'Sounds', view: () => <SoundTab /> },
 ];
 
 function ExportDialog() {

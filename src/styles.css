@@ -106,6 +106,9 @@ label.check { display: flex; align-items: center; gap: 6px; margin: 4px 0; }
 .toggles button { font-size: 11px; padding: 1px 7px; }
 .kind { margin-left: auto; font-size: 11px; opacity: 0.6; }
 
+.sound { margin: 6px 0; }
+.sound .chip { cursor: default; }
+.kindlabel { width: 44px; flex: none; }
 .segmented { display: flex; margin-top: 8px; }
 .segmented button { flex: 1; border-radius: 0; padding: 4px 2px; font-size: 12px; }
 .preset { display: flex; gap: 4px; margin: 5px 0; }

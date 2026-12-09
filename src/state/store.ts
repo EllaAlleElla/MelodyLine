@@ -6,7 +6,7 @@ import { bridge } from './bridge';
 import { withDefaults, type Settings } from './settings';
 
 export type Page = 'home' | 'work' | 'settings' | 'tutorial';
-export type Tab = 'scale' | 'meter' | 'groups' | 'library' | 'record';
+export type Tab = 'scale' | 'meter' | 'groups' | 'library' | 'record' | 'sound';
 
 export interface View {
   /** Pixels per beat (time signature denominator note). */
