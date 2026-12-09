@@ -1,0 +1,62 @@
+name: Build and release
+
+# Every push to main builds the installer and publishes it as a new release.
+# Version = major.minor from package.json + the workflow run number.
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - name: Test
+        run: npm test
+
+      - name: Set version
+        id: version
+        shell: bash
+        run: |
+          VERSION="$(node -p "require('./package.json').version.split('.').slice(0,2).join('.')").${{ github.run_number }}"
+          npm version "$VERSION" --no-git-tag-version --allow-same-version
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Package
+        run: npm run dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MelodyLine-${{ steps.version.outputs.version }}
+          path: release/*.exe
+
+      - name: Publish release
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v${{ steps.version.outputs.version }}" release/*.exe \
+            --target "$GITHUB_SHA" \
+            --title "旋律线 MelodyLine v${{ steps.version.outputs.version }}" \
+            --notes "下载 MelodyLine-Setup 安装版，或 Portable 免安装版。首次运行若出现“Windows 已保护你的电脑”，点“更多信息 → 仍要运行”。"  \
+            --generate-notes
